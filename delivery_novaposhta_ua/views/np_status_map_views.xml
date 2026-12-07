@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="np_status_map_view_list" model="ir.ui.view">
+        <field name="name">np.status.map.list</field>
+        <field name="model">np.status.map</field>
+        <field name="arch" type="xml">
+            <list editable="bottom">
+                <field name="sequence" widget="handle"/>
+                <field name="code"/>
+                <field name="description"/>
+                <field name="np_state"
+                       decoration-info="np_state == 'created'"
+                       decoration-warning="np_state in ('in_transit', 'at_branch')"
+                       decoration-success="np_state == 'received'"
+                       decoration-danger="np_state in ('refused', 'returned', 'cancelled')"/>
+                <field name="is_final"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="np_status_map_view_search" model="ir.ui.view">
+        <field name="name">np.status.map.search</field>
+        <field name="model">np.status.map</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="code"/>
+                <field name="description"/>
+                <field name="np_state"/>
+                <filter name="final" string="Final" domain="[('is_final', '=', True)]"/>
+                <group>
+                    <filter name="group_state" string="Status in Odoo" context="{'group_by': 'np_state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_np_status_map" model="ir.actions.act_window">
+        <field name="name">Nova Poshta status codes</field>
+        <field name="res_model">np.status.map</field>
+        <field name="view_mode">list</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Add a Nova Poshta status code</p>
+            <p>Take the codes (StatusCode) from the Nova Poshta API documentation, method
+               TrackingDocument.getStatusDocuments, and choose the status shown in Odoo.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_np_status_map" action="action_np_status_map" parent="stock.menu_delivery"
+              groups="stock.group_stock_manager" sequence="50"/>
+</odoo>

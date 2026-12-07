@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+<data noupdate="1">
+    <!-- Counterparties and contact persons belong to a delivery method (one NP account),
+         so they follow the company of that method. Cities and branches are public NP data. -->
+    <record id="np_counterparty_comp_rule" model="ir.rule">
+        <field name="name">NP counterparty multi-company</field>
+        <field name="model_id" ref="model_np_counterparty"/>
+        <field name="domain_force">[('carrier_id.company_id', 'in', company_ids + [False])]</field>
+    </record>
+    <record id="np_contact_person_comp_rule" model="ir.rule">
+        <field name="name">NP contact person multi-company</field>
+        <field name="model_id" ref="model_np_contact_person"/>
+        <field name="domain_force">[('carrier_id.company_id', 'in', company_ids + [False])]</field>
+    </record>
+</data>
+<data>
+    <!-- The address book of a customer (names, phones, addresses) follows the company of the customer,
+         like the customer card itself (19.0.1.59.0). -->
+    <record id="np_partner_contact_comp_rule" model="ir.rule">
+        <field name="name">NP customer contact multi-company</field>
+        <field name="model_id" ref="model_np_partner_contact"/>
+        <field name="domain_force">['|', ('partner_id.company_id', '=', False), ('partner_id.company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="np_partner_address_comp_rule" model="ir.rule">
+        <field name="name">NP customer address multi-company</field>
+        <field name="model_id" ref="model_np_partner_address"/>
+        <field name="domain_force">['|', ('partner_id.company_id', '=', False), ('partner_id.company_id', 'in', company_ids)]</field>
+    </record>
+</data>
+</odoo>

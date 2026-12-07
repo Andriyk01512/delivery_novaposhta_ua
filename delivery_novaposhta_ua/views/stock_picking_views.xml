@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_picking_form_novaposhta" model="ir.ui.view">
+        <field name="name">stock.picking.form.novaposhta</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock_delivery.view_picking_withcarrier_out_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="/form/header/button[@name='send_to_shipper']" position="after">
+                <button name="action_np_refresh_status" string="Update status" type="object"
+                        invisible="delivery_type != 'novaposhta' or not np_ttn_number"/>
+                <field name="np_can_edit" invisible="1"/>
+                <button name="action_np_open_price_window" string="Change waybill" type="object"
+                        groups="sales_team.group_sale_salesman"
+                        invisible="not np_can_edit or not sale_id"/>
+                <button name="action_np_goods_returned" string="Goods returned" type="object"
+                        invisible="delivery_type != 'novaposhta' or state != 'done' or picking_type_code != 'outgoing' or np_state not in ('refused', 'returning')"/>
+            </xpath>
+            <div name="button_box" position="before">
+                <field name="np_print_label" invisible="1"/>
+                <field name="np_show_hints" invisible="1"/>
+                <div class="alert alert-warning" role="alert"
+                     invisible="delivery_type != 'novaposhta' or state != 'done' or carrier_tracking_ref or np_print_label or picking_type_code != 'outgoing'">
+                    The Nova Poshta waybill was not created: 'Generate Shipping Labels' is off
+                    for this operation type. Press 'Send to Shipper' or turn the option on.
+                </div>
+            </div>
+            <div name="button_box" position="before">
+                <div class="alert alert-warning" role="alert"
+                     invisible="np_state not in ('refused', 'returning') or state != 'done'">
+                    The parcel was refused or is on its way back. When the goods are back, press
+                    'Goods returned' and validate the return.
+                </div>
+                <div class="alert alert-warning" role="alert" name="np_deleted_by_np"
+                     invisible="np_state != 'cancelled' or not np_ttn_number">
+                    <span>Nova Poshta has deleted this waybill (for example, the parcel was not handed in at the parcel locker within 6 hours). Press the link 'Cancel' next to the tracking number to remove the number, then 'Send to Shipper' to create a new waybill.</span>
+                </div>
+                <div class="alert alert-danger" role="alert" invisible="np_state != 'destroyed'">
+                    Destroyed, file a claim.
+                </div>
+                <!-- Mode 'View only' of 'Change waybill' (mockup 38): the reason in gray with a lock -->
+                <div class="alert alert-secondary d-flex gap-2" role="status" name="np_view_only_hint"
+                     invisible="not np_edit_hint or np_state == 'cancelled'">
+                    <i class="fa fa-lock mt-1" title="View only"/>
+                    <field name="np_edit_hint" nolabel="1"/>
+                </div>
+                <!-- partial shipment: the return of documents is only in the first waybill (19.0.1.56.0) -->
+                <div class="alert alert-info" role="status" name="np_return_docs_note"
+                     invisible="not np_show_hints or not np_return_docs_note">
+                    <field name="np_return_docs_note" nolabel="1"/>
+                </div>
+                <!-- partial shipment: the cash on delivery is only in the first waybill (19.0.1.59.0) -->
+                <div class="alert alert-warning" role="alert" name="np_cod_note" invisible="not np_cod_note">
+                    <field name="np_cod_note" nolabel="1"/>
+                </div>
+                <field name="np_linked_arrived" invisible="1"/>
+                <div class="alert alert-warning" role="alert" invisible="not np_linked_arrived" name="np_linked_arrived">
+                    The linked waybill is received. Check whether the parcel reached the sender.
+                </div>
+            </div>
+            <!-- Tracking number with a copy button and the Nova Poshta 'Cancel' link (its own confirmation
+                 text); the field and the link of the core stay for the other carriers. -->
+            <div name="tracking" position="attributes">
+                <attribute name="class">d-flex align-items-center gap-2 flex-wrap</attribute>
+            </div>
+            <xpath expr="//div[@name='tracking']/field[@name='carrier_tracking_ref']" position="attributes">
+                <attribute name="invisible">delivery_type == 'novaposhta'</attribute>
+            </xpath>
+            <xpath expr="//div[@name='tracking']/button[@name='cancel_shipment']" position="attributes">
+                <attribute name="invisible">not carrier_tracking_ref or delivery_type in ['fixed', 'base_on_rule', 'novaposhta'] or not delivery_type or state != 'done'</attribute>
+            </xpath>
+            <xpath expr="//div[@name='tracking']/field[@name='carrier_tracking_ref']" position="after">
+                <field name="np_ttn_number" invisible="1"/>
+                <field name="carrier_tracking_ref" widget="CopyClipboardChar" class="oe_inline"
+                       invisible="delivery_type != 'novaposhta'"/>
+                <button type="object" class="oe_link" icon="oi-arrow-right" name="cancel_shipment" string="Cancel"
+                        invisible="delivery_type != 'novaposhta' or not np_ttn_number or state != 'done'"
+                        confirm="The Nova Poshta waybill will be deleted. If its label is already printed, Nova Poshta may refuse: then cancel it in the Nova Poshta account. Continue?"/>
+            </xpath>
+            <!-- 'Weight in the waybill' at the end of the named group of the core (not after a parent of a field) -->
+            <group name="carrier_data" position="inside">
+                <label for="np_doc_weight" invisible="not np_doc_weight"/>
+                <div invisible="not np_doc_weight">
+                    <field name="np_doc_weight" class="oe_inline"/>
+                </div>
+            </group>
+            <div name="tracking" position="after">
+                <field name="np_state" widget="badge" invisible="not np_state"
+                       decoration-info="np_state == 'created'"
+                       decoration-warning="np_state in ('in_transit', 'at_branch', 'returning')"
+                       decoration-success="np_state == 'received'"
+                       decoration-danger="np_state in ('refused', 'returned', 'cancelled', 'destroyed')"
+                       decoration-muted="np_state == 'not_found'"/>
+                <field name="np_status_text" invisible="not np_status_text"/>
+                <field name="np_status_error" invisible="not np_status_error" class="text-danger"/>
+                <field name="np_cod_state" widget="badge" invisible="not np_cod_state or np_cod_state == 'none'"
+                       decoration-warning="np_cod_state == 'pending'"
+                       decoration-success="np_cod_state == 'transferred'"
+                       decoration-danger="np_cod_state == 'not_received'"/>
+                <field name="np_cod_gm_status" invisible="not np_cod_gm_status"/>
+                <field name="np_cod_gm_amount" invisible="not np_cod_gm_amount"/>
+                <separator string="Linked waybill" colspan="2"
+                           invisible="not np_redelivery_number and not np_linked_number"/>
+                <field name="np_redelivery_number" widget="CopyClipboardChar" invisible="not np_redelivery_number"/>
+                <field name="np_redelivery_url" widget="url" text="Track" string="Tracking"
+                       invisible="not np_redelivery_number"/>
+                <field name="np_linked_number" widget="CopyClipboardChar"
+                       invisible="not np_linked_number or np_linked_number == np_redelivery_number"/>
+                <field name="np_linked_url" widget="url" text="Track" string="Tracking"
+                       invisible="not np_linked_number or np_linked_number == np_redelivery_number"/>
+                <field name="np_linked_type" invisible="not np_linked_type"/>
+                <field name="np_linked_status_text" invisible="not np_linked_status_text"/>
+                <field name="np_linked_status_code" invisible="not np_linked_status_code"/>
+                <field name="np_cost_on_site" invisible="not np_ttn_number"/>
+                <field name="np_cod_fee" invisible="not np_ttn_number or not np_cod_fee"/>
+                <field name="np_cost_total" invisible="not np_ttn_number or not np_cod_fee"/>
+                <field name="np_delivery_expected" invisible="not np_delivery_expected"/>
+                <field name="np_status_date" invisible="not np_ttn_number"/>
+            </div>
+        </field>
+    </record>
+
+    <record id="vpicktree_novaposhta" model="ir.ui.view">
+        <field name="name">stock.picking.list.novaposhta</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock_delivery.vpicktree_view_tree"/>
+        <field name="arch" type="xml">
+            <field name="carrier_tracking_ref" position="before">
+                <field name="np_state" widget="badge" optional="show"
+                       decoration-info="np_state == 'created'"
+                       decoration-warning="np_state in ('in_transit', 'at_branch', 'returning')"
+                       decoration-success="np_state == 'received'"
+                       decoration-danger="np_state in ('refused', 'returned', 'cancelled', 'destroyed')"
+                       decoration-muted="np_state == 'not_found'"/>
+                <field name="np_cod_state" widget="badge" optional="hide"
+                       decoration-warning="np_cod_state == 'pending'"
+                       decoration-success="np_cod_state == 'transferred'"
+                       decoration-danger="np_cod_state == 'not_received'"/>
+                <field name="np_ttn_number" optional="show"/>
+            </field>
+            <field name="carrier_id" position="attributes">
+                <attribute name="optional">show</attribute>
+            </field>
+            <field name="carrier_id" position="after">
+                <field name="np_status_date" optional="show"/>
+            </field>
+        </field>
+    </record>
+</odoo>

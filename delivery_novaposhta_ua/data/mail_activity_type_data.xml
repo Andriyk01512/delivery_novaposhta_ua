@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- One topic for every Nova Poshta follow-up of a parcel that did not reach the customer
+         (refused, returning, destroyed, linked waybill received): one open activity of this type
+         per transfer, closed when the goods are returned. -->
+    <record id="mail_activity_type_np_attention" model="mail.activity.type">
+        <field name="name">Nova Poshta: check the parcel</field>
+        <field name="icon">fa-truck</field>
+        <field name="delay_count">0</field>
+        <field name="res_model">stock.picking</field>
+    </record>
+</odoo>

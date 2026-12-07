@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Read-only summary of Nova Poshta data; it is edited in the "Add shipping" window. -->
+    <record id="view_order_form_novaposhta" model="ir.ui.view">
+        <field name="name">sale.order.form.novaposhta</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <page name="other_information" position="after">
+                <!-- Read only on every stage (before and after the waybill): the data change only in the
+                     'Update shipping cost' window. Layout (frontend step 3): Waybill, From | To,
+                     Recipient | Parcel, Payment (+ Hints) | Cost. -->
+                <page string="Nova Poshta" name="novaposhta" invisible="np_carrier_delivery_type != 'novaposhta'">
+                    <field name="np_can_edit_waybill" invisible="1"/>
+                    <field name="np_seat_count" invisible="1"/>
+                    <field name="np_show_hints" invisible="1"/>
+                    <group name="np_waybill" string="Waybill" invisible="not np_ttn_number">
+                        <group name="np_waybill_left">
+                            <!-- number in bold with the copy icon next to it (as on the transfer) -->
+                            <label for="np_ttn_number" string="Waybill number"/>
+                            <div class="d-flex align-items-center gap-2" name="np_ttn_number_row">
+                                <field name="np_ttn_number" nolabel="1" widget="CopyClipboardChar"
+                                       class="oe_inline fw-bold"/>
+                            </div>
+                            <field name="np_state" string="Status" widget="badge"
+                                   decoration-info="np_state == 'created'"
+                                   decoration-warning="np_state in ('in_transit', 'at_branch', 'returning')"
+                                   decoration-success="np_state == 'received'"
+                                   decoration-danger="np_state in ('refused', 'returned', 'cancelled', 'destroyed')"
+                                   decoration-muted="np_state == 'not_found'"/>
+                            <field name="np_cod_state" widget="badge" invisible="not np_cod_state or np_cod_state == 'none'"
+                                   decoration-warning="np_cod_state == 'pending'"
+                                   decoration-success="np_cod_state == 'transferred'"
+                                   decoration-danger="np_cod_state == 'not_received'"/>
+                            <field name="np_delivery_expected" invisible="not np_delivery_expected"/>
+                        </group>
+                        <group name="np_waybill_right">
+                            <field name="np_picking_id" string="Delivery transfer" readonly="1"/>
+                            <field name="np_tracking_url" widget="url" text="Track" string="Tracking"
+                                   invisible="not np_tracking_url"/>
+                        </group>
+                    </group>
+                    <group name="np_route">
+                        <group string="From" name="np_origin">
+                            <field name="np_sender_point_kind" string="Send type"/>
+                            <field name="np_sender_point_city_id" string="City" options="{'no_open': True}"/>
+                            <label for="np_sender_point_id" string="Branch"
+                                   invisible="np_sender_point_kind == 'postomat'"/>
+                            <label for="np_sender_point_id" string="Parcel locker"
+                                   invisible="np_sender_point_kind != 'postomat'"/>
+                            <div class="o_row">
+                                <field name="np_sender_point_id" nolabel="1" options="{'no_open': True}"/>
+                            </div>
+                            <div colspan="2" class="text-muted small" name="np_read_only_hint">
+                                <span>The tab is read only. It is changed in the window 'Update shipping cost'.</span>
+                            </div>
+                        </group>
+                        <group string="To" name="np_destination">
+                            <field name="np_delivery_kind" string="Delivery type" readonly="1"/>
+                            <field name="np_city_id" string="City" readonly="1"/>
+                            <label for="np_warehouse_id" string="Branch"
+                                   invisible="np_delivery_kind in ('postomat', 'address')"/>
+                            <label for="np_warehouse_id" string="Parcel locker"
+                                   invisible="np_delivery_kind != 'postomat'"/>
+                            <div class="o_row" invisible="np_delivery_kind == 'address'">
+                                <field name="np_warehouse_id" nolabel="1" readonly="1"/>
+                            </div>
+                            <field name="np_street_id" readonly="1" invisible="np_delivery_kind != 'address'"/>
+                            <field name="np_house" readonly="1" invisible="np_delivery_kind != 'address'"/>
+                            <field name="np_flat" readonly="1" invisible="np_delivery_kind != 'address'"/>
+                            <field name="np_address_note" readonly="1"
+                                   invisible="np_delivery_kind != 'address' or not np_address_note"/>
+                        </group>
+                    </group>
+                    <group name="np_people">
+                        <group string="Recipient" name="np_recipient">
+                            <!-- an organization: its code, and the name / ownership form Nova Poshta gives when
+                                 the waybill is created; then its contact person -->
+                            <field name="np_recipient_type" readonly="1"
+                                   invisible="np_recipient_type != 'Organization'"/>
+                            <field name="np_recipient_edrpou" string="EDRPOU/RNOKPP code" readonly="1"
+                                   invisible="np_recipient_type != 'Organization'"/>
+                            <label for="np_recipient_org_name" invisible="np_recipient_type != 'Organization'"/>
+                            <div name="np_org_name" invisible="np_recipient_type != 'Organization'">
+                                <field name="np_recipient_org_name" readonly="1" invisible="not np_recipient_org_name"/>
+                                <span class="text-muted" invisible="np_recipient_org_name">will appear after the waybill is created</span>
+                            </div>
+                            <label for="np_recipient_ownership" invisible="np_recipient_type != 'Organization'"/>
+                            <div name="np_org_ownership" invisible="np_recipient_type != 'Organization'">
+                                <field name="np_recipient_ownership" readonly="1" invisible="not np_recipient_ownership"/>
+                                <span class="text-muted" invisible="np_recipient_ownership">will appear after the waybill is created</span>
+                            </div>
+                            <div colspan="2" class="fw-bold small mt-2" invisible="np_recipient_type != 'Organization'">Contact person</div>
+                            <field name="np_recipient_last_name" string="Last name" readonly="1"/>
+                            <field name="np_recipient_first_name" string="First name" readonly="1"/>
+                            <field name="np_recipient_middle_name" string="Middle name" readonly="1"/>
+                            <field name="np_recipient_phone" string="Phone" readonly="1"/>
+                            <div colspan="2" class="text-muted small"
+                                 invisible="np_recipient_type != 'Organization' or not np_recipient_org_name">The tab is for viewing only. It is changed in the 'Update shipping cost' window.</div>
+                        </group>
+                        <group string="Shipment" name="np_parcel">
+                            <field name="np_cargo_type" readonly="1"/>
+                            <field name="np_cargo_detail_ids" readonly="1" colspan="2" nolabel="1"
+                                   invisible="np_cargo_type != 'TiresWheels'">
+                                <list>
+                                    <field name="np_tires_wheels_id"/>
+                                    <field name="np_amount"/>
+                                </list>
+                            </field>
+                            <!-- packaging and box: only 'Parcels and cargo'; the size: not for tires, for documents
+                                 only when they are sent from a parcel locker (NP needs it then) -->
+                            <field name="np_packaging_kind" readonly="1"
+                                   invisible="np_cargo_type not in ('Parcel', False)"/>
+                            <field name="np_package_type_id" readonly="1"
+                                   invisible="np_cargo_type not in ('Parcel', False)"/>
+                            <label for="np_length_cm" string="Dimensions, cm"
+                                   invisible="np_cargo_type == 'TiresWheels' or (np_cargo_type == 'Documents' and np_sender_point_kind != 'postomat')"/>
+                            <!-- one compact line: 20,0 × 15,0 × 10,0 = 0,0030 m³ -->
+                            <div class="d-flex align-items-baseline flex-wrap gap-1" name="np_dims"
+                                 invisible="np_cargo_type == 'TiresWheels' or (np_cargo_type == 'Documents' and np_sender_point_kind != 'postomat')">
+                                <field name="np_length_cm" readonly="1" class="oe_inline"/><span>×</span>
+                                <field name="np_width_cm" readonly="1" class="oe_inline"/><span>×</span>
+                                <field name="np_height_cm" readonly="1" class="oe_inline"/><span>=</span>
+                                <field name="np_volume" readonly="1" class="oe_inline"/><span>m³</span>
+                            </div>
+                            <label for="np_total_weight" string="Weight"/>
+                            <div name="np_weight">
+                                <div class="d-flex align-items-baseline gap-1">
+                                    <field name="np_total_weight" readonly="1" class="oe_inline fw-bold"/>
+                                    <field name="np_weight_uom_name" nolabel="1" class="oe_inline fw-bold"/>
+                                </div>
+                                <div class="text-muted small" invisible="not np_weight_note">
+                                    <field name="np_weight_note" nolabel="1"/>
+                                </div>
+                            </div>
+                        </group>
+                    </group>
+                    <!-- Several places: box and size above are place 1, the weights are totals. -->
+                    <group string="Places" name="np_seats" invisible="np_seat_count &lt; 2">
+                        <field name="np_seat_ids" nolabel="1" colspan="2" readonly="1">
+                            <list>
+                                <field name="np_packaging_kind" column_invisible="parent.np_cargo_type == 'Pallet'"/>
+                                <field name="np_package_type_id" column_invisible="parent.np_cargo_type == 'Pallet'"/>
+                                <field name="np_length_cm" string="L, cm"/>
+                                <field name="np_width_cm" string="W, cm"/>
+                                <field name="np_height_cm" string="H, cm"/>
+                                <field name="np_weight"/>
+                                <field name="np_volume" column_invisible="parent.np_cargo_type != 'Pallet'"/>
+                                <field name="np_contents_text" column_invisible="parent.np_cargo_type == 'Pallet'"/>
+                            </list>
+                        </field>
+                    </group>
+                    <div class="row" name="np_money">
+                        <div class="col-12 col-lg-6">
+                            <group string="Payment" name="np_payment">
+                                <field name="np_payer_type" readonly="1"/>
+                                <field name="np_cod" readonly="1"/>
+                                <field name="np_cod_amount" readonly="1" invisible="not np_cod"/>
+                                <field name="np_backward_payer_type" readonly="1" invisible="not np_cod"/>
+                            </group>
+                            <!-- Hints: only the messages that apply now are shown. -->
+                            <div name="np_hints">
+                                <div class="alert alert-info" role="status" name="np_no_waybill_hint"
+                                     invisible="not np_show_hints or np_ttn_number">
+                                    <span>The waybill is not created yet. It is created when the warehouse ships the transfer.</span>
+                                </div>
+                                <div class="alert alert-info" role="status" name="np_waybill_created_hint"
+                                     invisible="not np_show_hints or not np_ttn_number or not np_can_edit_waybill">
+                                    <span>The waybill is created. The data can be changed on the transfer </span>
+                                    <field name="np_picking_id" class="oe_inline" readonly="1"/>
+                                    <span> with the button 'Change waybill'.</span>
+                                </div>
+                                <div class="alert alert-secondary d-flex gap-2" role="status" name="np_view_only_hint"
+                                     invisible="not np_edit_waybill_hint">
+                                    <i class="fa fa-lock mt-1" title="View only"/>
+                                    <field name="np_edit_waybill_hint" nolabel="1"/>
+                                </div>
+                                <div class="alert alert-warning" role="alert" invisible="not np_waybill_diff">
+                                    <field name="np_waybill_diff" nolabel="1"/>
+                                </div>
+                                <div class="alert alert-warning" role="alert" invisible="not np_cod_hint">
+                                    <field name="np_cod_hint" nolabel="1"/>
+                                </div>
+                                <div class="alert alert-warning" role="alert" name="np_sender_note"
+                                     invisible="not np_sender_note">
+                                    <field name="np_sender_note" nolabel="1"/>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-lg-6">
+                            <group string="Cost" name="np_cost">
+                                <field name="np_cost_delivery" string="Delivery" invisible="not np_cost_delivery"/>
+                                <field name="np_cod_fee" string="Cash on delivery fee"
+                                       invisible="not np_cod or not np_cod_fee"/>
+                                <field name="np_delivery_amount" string="Cost" class="fw-bold"/>
+                            </group>
+                        </div>
+                    </div>
+                </page>
+            </page>
+        </field>
+    </record>
+
+    <!-- 'Change waybill' (19.0.1.52.0, mockups 38-40): with a Nova Poshta waybill the core buttons
+         'Update shipping cost' are hidden; in their place our button with the same method and context
+         (same style, not yellow), or the gray reason of the mode 'View only'. -->
+    <record id="view_order_form_with_carrier_novaposhta" model="ir.ui.view">
+        <field name="name">sale.order.form.with_carrier.novaposhta</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="delivery.view_order_form_with_carrier"/>
+        <field name="arch" type="xml">
+            <xpath expr="(//div[@name='so_button_below_order_lines']/button[@name='action_open_delivery_wizard'][@context])[1]"
+                   position="attributes">
+                <attribute name="invisible" add="np_has_waybill" separator=" or "/>
+            </xpath>
+            <xpath expr="(//div[@name='so_button_below_order_lines']/button[@name='action_open_delivery_wizard'][@context])[2]"
+                   position="attributes">
+                <attribute name="invisible" add="np_has_waybill" separator=" or "/>
+            </xpath>
+            <div name="so_button_below_order_lines" position="inside">
+                <field name="np_has_waybill" invisible="1"/>
+                <field name="np_can_edit_waybill" invisible="1"/>
+                <button string="Change waybill" name="action_open_delivery_wizard" type="object"
+                        context="{'carrier_recompute': True}"
+                        invisible="not np_has_waybill or not np_can_edit_waybill"/>
+                <div class="text-muted small" name="np_view_only_line"
+                     invisible="not np_has_waybill or np_can_edit_waybill">
+                    <i class="fa fa-lock me-1" title="View only"/>
+                    <field name="np_edit_waybill_hint" class="oe_inline" readonly="1"/>
+                </div>
+            </div>
+        </field>
+    </record>
+</odoo>

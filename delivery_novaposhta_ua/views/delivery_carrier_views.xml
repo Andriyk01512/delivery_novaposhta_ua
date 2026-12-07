@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_delivery_carrier_form_novaposhta" model="ir.ui.view">
+        <field name="name">delivery.carrier.form.novaposhta</field>
+        <field name="model">delivery.carrier</field>
+        <field name="inherit_id" ref="delivery.view_delivery_carrier_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook/page[@name='destination']" position="before">
+                <page string="Nova Poshta settings" name="novaposhta" groups="base.group_system"
+                      invisible="delivery_type != 'novaposhta'">
+                    <group>
+                        <group string="Connection" name="np_connection">
+                            <field name="prod_environment"/>
+                            <field name="np_emulator_url" groups="base.group_system"
+                                   invisible="prod_environment" placeholder="https://novaposhta.dzyga.ua"/>
+                            <field name="np_api_key_test" password="True" groups="base.group_system"
+                                   invisible="prod_environment"/>
+                            <field name="np_api_key_prod" password="True" groups="base.group_system"
+                                   invisible="not prod_environment"/>
+                            <button name="action_np_test_connection" type="object"
+                                    string="Test connection" class="btn-secondary"/>
+                            <button name="%(action_np_status_map)d" type="action"
+                                    string="Status codes" class="btn-link"
+                                    groups="stock.group_stock_manager"/>
+                        </group>
+                        <group string="Sender" name="np_sender">
+                            <field name="np_sender_counterparty_id" options="{'no_create': True}"/>
+                            <field name="np_sender_contact_id" options="{'no_create': True}"/>
+                            <field name="np_sender_phone" placeholder="+380XXXXXXXXX"/>
+                            <field name="np_sender_city_id"
+                                   options="{'no_create': True, 'no_open': True, 'search_threshold': 2}"
+                                   context="{'np_carrier_id': id}"/>
+                            <field name="np_sender_kind" widget="radio" options="{'horizontal': true}"/>
+                            <field name="np_sender_warehouse_id" options="{'no_create': True, 'no_open': True}"
+                                   context="{'np_carrier_id': id, 'np_city_id': np_sender_city_id,
+                                             'np_warehouse_kind': np_sender_kind, 'np_warehouse_sending': True}"
+                                   domain="[('kind', '=', np_sender_kind), ('deny_to_select', '=', False),
+                                            ('only_receiving', '=', False)]"
+                                   invisible="not np_sender_city_id"/>
+                            <div colspan="2" class="text-muted small" name="np_sender_postomat_hint"
+                                 invisible="np_sender_kind != 'postomat'">
+                                <span>From a parcel locker: only Parcel or Documents, one place, up to 20 kg, up to 60 × 40 × 30 cm, declared value up to 10 000 UAH. The box dimensions are required. Nova Poshta deletes the waybill if the sender does not hand the parcel in at the parcel locker within 6 hours.</span>
+                            </div>
+                            <!-- Other points to choose in the shipping window: city first, then the point -->
+                            <field name="np_sender_extra_city_id"
+                                   options="{'no_create': True, 'no_open': True, 'search_threshold': 2}"
+                                   context="{'np_carrier_id': id}"/>
+                            <field name="np_sender_extra_point_ids" widget="many2many_tags"
+                                   options="{'no_create': True, 'no_open': True}"
+                                   context="{'np_carrier_id': id, 'np_city_id': np_sender_extra_city_id,
+                                             'np_warehouse_sending': True, 'np_with_city': True}"
+                                   domain="[('kind', 'in', ('branch', 'postomat')), ('deny_to_select', '=', False),
+                                            ('only_receiving', '=', False), ('city_id', '=', np_sender_extra_city_id)]"/>
+                            <div colspan="2" class="text-muted small" name="np_sender_extra_hint">
+                                <span>The point above is the default one. The additional points can be chosen instead of it in the shipping window ('From saved points'); the contact person and the phone stay the same.</span>
+                            </div>
+                            <field name="np_sender_ref" readonly="1"/>
+                            <field name="np_sender_contact_ref" readonly="1"/>
+                            <div colspan="2">
+                                <button name="action_np_refresh_sender" type="object"
+                                        string="Refresh from NP" class="btn-secondary"/>
+                                <button name="action_np_create_sender" type="object"
+                                        string="Create sender" class="btn-secondary ms-2"
+                                        invisible="np_sender_ref"/>
+                                <button name="action_np_create_sender" type="object"
+                                        string="Create another sender" class="btn-secondary ms-2"
+                                        invisible="not np_sender_ref"
+                                        confirm="A sender is already set. Create one more sender in Nova Poshta?"/>
+                            </div>
+                        </group>
+                    </group>
+                    <group>
+                        <group string="Defaults" name="np_defaults">
+                            <field name="np_cargo_type"/>
+                            <field name="np_payer_type"/>
+                            <field name="np_backward_payer_type"/>
+                            <field name="np_payment_method"/>
+                            <field name="np_label_format"/>
+                            <field name="np_min_weight"/>
+                        </group>
+                        <group string="Options" name="np_options">
+                            <field name="np_declared_value_from_order"/>
+                            <field name="np_cod_default"/>
+                            <field name="np_allow_edit"/>
+                            <field name="np_send_order_number"/>
+                            <field name="np_write_commitment_date"/>
+                            <field name="np_show_hints"/>
+                            <field name="np_box_priority"/>
+                            <div colspan="2">
+                                <button name="action_np_load_packages" type="object"
+                                        string="Load Nova Poshta packages" class="btn-secondary"/>
+                                <button name="action_np_load_tires_wheels" type="object"
+                                        string="Load tires and wheels" class="btn-secondary ms-2"
+                                        help="Kinds of tires and wheels for the cargo type 'Tires and wheels'."/>
+                                <button name="action_np_load_warehouse_types" type="object"
+                                        string="Load branch types" class="btn-secondary ms-2"
+                                        help="Types of branches: they tell a branch from a parcel locker."/>
+                            </div>
+                        </group>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+    <record id="stock_package_type_form_novaposhta" model="ir.ui.view">
+        <field name="name">stock.package.type.form.novaposhta</field>
+        <field name="model">stock.package.type</field>
+        <field name="inherit_id" ref="stock_delivery.stock_package_type_form_delivery"/>
+        <field name="arch" type="xml">
+            <field name="shipper_package_code" position="after">
+                <field name="np_pack_ref" invisible="package_carrier_type != 'novaposhta'"/>
+                <field name="np_autopack"/>
+            </field>
+        </field>
+    </record>
+    <record id="stock_package_type_list_novaposhta" model="ir.ui.view">
+        <field name="name">stock.package.type.list.novaposhta</field>
+        <field name="model">stock.package.type</field>
+        <field name="inherit_id" ref="stock.stock_package_type_tree"/>
+        <field name="arch" type="xml">
+            <field name="packaging_length" position="after">
+                <field name="base_weight" string="Box weight"/>
+            </field>
+            <field name="max_weight" position="after">
+                <field name="np_autopack" widget="boolean_toggle"/>
+            </field>
+        </field>
+    </record>
+    <!-- The standard modules have no search view of package types: this one is the default. -->
+    <record id="stock_package_type_search_novaposhta" model="ir.ui.view">
+        <field name="name">stock.package.type.search.novaposhta</field>
+        <field name="model">stock.package.type</field>
+        <field name="arch" type="xml">
+            <search string="Package Types">
+                <field name="name"/>
+                <filter name="np_autopack" string="Auto-selection" domain="[('np_autopack', '=', True)]"/>
+                <filter name="np_no_autopack" string="Not for auto-selection" domain="[('np_autopack', '=', False)]"/>
+                <separator/>
+                <filter name="np_nova_poshta" string="Nova Poshta" domain="[('package_carrier_type', '=', 'novaposhta')]"/>
+            </search>
+        </field>
+    </record>
+    <record id="view_np_sender_wizard_form" model="ir.ui.view">
+        <field name="name">np.sender.wizard.form</field>
+        <field name="model">np.sender.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Create sender">
+                <group>
+                    <field name="carrier_id" invisible="1"/>
+                    <field name="last_name"/>
+                    <field name="first_name"/>
+                    <field name="phone" placeholder="+380XXXXXXXXX"/>
+                </group>
+                <footer>
+                    <button name="action_create" type="object" string="Create" class="btn-primary"/>
+                    <button string="Cancel" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

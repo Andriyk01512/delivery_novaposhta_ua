@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- NP StatusCode -> state in Odoo. Codes and texts: the official table of
+         TrackingDocument.getStatusDocuments (Nova Poshta API docs).
+         "returned" has no code: it is set by hand (button "Goods returned").
+         Code 10 and 106 are not final: 11 (money paid out) follows 10; 106 may create a linked waybill
+         that is tracked too. Code 9 is final, but with cash on delivery the code keeps polling until 11
+         (rule in stock.picking._np_apply_status).
+         noupdate="1": the administrator's edits survive module updates. -->
+    <record id="np_status_map_1" model="np.status.map">
+        <field name="sequence">1</field>
+        <field name="code">1</field>
+        <field name="description">Відправник самостійно створив цю накладну, але ще не надав до відправки</field>
+        <field name="np_state">created</field>
+    </record>
+    <record id="np_status_map_2" model="np.status.map">
+        <field name="sequence">2</field>
+        <field name="code">2</field>
+        <field name="description">Видалено</field>
+        <field name="np_state">cancelled</field>
+    </record>
+    <record id="np_status_map_3" model="np.status.map">
+        <field name="sequence">3</field>
+        <field name="code">3</field>
+        <field name="description">Номер не знайдено</field>
+        <field name="np_state">not_found</field>
+    </record>
+    <record id="np_status_map_4" model="np.status.map">
+        <field name="sequence">4</field>
+        <field name="code">4</field>
+        <field name="description">Відправлення у місті ХХXХ (міжобласні відправлення)</field>
+        <field name="np_state">in_transit</field>
+    </record>
+    <record id="np_status_map_5" model="np.status.map">
+        <field name="sequence">5</field>
+        <field name="code">5</field>
+        <field name="description">Відправлення прямує до міста YYYY</field>
+        <field name="np_state">in_transit</field>
+    </record>
+    <record id="np_status_map_6" model="np.status.map">
+        <field name="sequence">6</field>
+        <field name="code">6</field>
+        <field name="description">Відправлення у місті YYYY, орієнтовна доставка до ВІДДІЛЕННЯ-XXX dd-mm. Очікуйте додаткове повідомлення про прибуття</field>
+        <field name="np_state">in_transit</field>
+    </record>
+    <record id="np_status_map_7" model="np.status.map">
+        <field name="sequence">7</field>
+        <field name="code">7</field>
+        <field name="description">Прибув на відділення</field>
+        <field name="np_state">at_branch</field>
+    </record>
+    <record id="np_status_map_8" model="np.status.map">
+        <field name="sequence">8</field>
+        <field name="code">8</field>
+        <field name="description">Прибув на відділення (завантажено в Поштомат)</field>
+        <field name="np_state">at_branch</field>
+    </record>
+    <record id="np_status_map_9" model="np.status.map">
+        <field name="sequence">9</field>
+        <field name="code">9</field>
+        <field name="description">Відправлення отримано</field>
+        <field name="np_state">received</field>
+    </record>
+    <record id="np_status_map_10" model="np.status.map">
+        <field name="sequence">10</field>
+        <field name="code">10</field>
+        <field name="description">Відправлення отримано %DateReceived%. Протягом доби ви одержите SMS про надходження грошового переказу та зможете отримати його в касі відділення «Нова пошта»</field>
+        <field name="np_state">received</field>
+        <field name="is_final" eval="False"/>
+    </record>
+    <record id="np_status_map_11" model="np.status.map">
+        <field name="sequence">11</field>
+        <field name="code">11</field>
+        <field name="description">Відправлення отримано %DateReceived%. Грошовий переказ видано одержувачу</field>
+        <field name="np_state">received</field>
+    </record>
+    <record id="np_status_map_12" model="np.status.map">
+        <field name="sequence">12</field>
+        <field name="code">12</field>
+        <field name="description">Нова пошта комплектує ваше відправлення</field>
+        <field name="np_state">in_transit</field>
+    </record>
+    <record id="np_status_map_15" model="np.status.map">
+        <field name="sequence">15</field>
+        <field name="code">15</field>
+        <field name="description">Відправлення вже в дорозі до України</field>
+        <field name="np_state">in_transit</field>
+    </record>
+    <record id="np_status_map_41" model="np.status.map">
+        <field name="sequence">41</field>
+        <field name="code">41</field>
+        <field name="description">Відправлення у місті ХХXХ (послуги «Локал стандарт» і «Локал експрес», доставка в межах міста)</field>
+        <field name="np_state">in_transit</field>
+    </record>
+    <record id="np_status_map_101" model="np.status.map">
+        <field name="sequence">101</field>
+        <field name="code">101</field>
+        <field name="description">На шляху до одержувача</field>
+        <field name="np_state">in_transit</field>
+    </record>
+    <record id="np_status_map_102" model="np.status.map">
+        <field name="sequence">102</field>
+        <field name="code">102</field>
+        <field name="description">Відмова від отримання (відправником створено замовлення на повернення)</field>
+        <field name="np_state">refused</field>
+    </record>
+    <record id="np_status_map_103" model="np.status.map">
+        <field name="sequence">103</field>
+        <field name="code">103</field>
+        <field name="description">Відмова від отримання</field>
+        <field name="np_state">refused</field>
+    </record>
+    <record id="np_status_map_104" model="np.status.map">
+        <field name="sequence">104</field>
+        <field name="code">104</field>
+        <field name="description">Змінено адресу</field>
+        <field name="np_state">in_transit</field>
+    </record>
+    <record id="np_status_map_105" model="np.status.map">
+        <field name="sequence">105</field>
+        <field name="code">105</field>
+        <field name="description">Припинено зберігання</field>
+        <field name="np_state">returning</field>
+    </record>
+    <record id="np_status_map_106" model="np.status.map">
+        <field name="sequence">106</field>
+        <field name="code">106</field>
+        <field name="description">Одержано і створено ЕН зворотної доставки</field>
+        <field name="np_state">received</field>
+        <field name="is_final" eval="False"/>
+    </record>
+    <record id="np_status_map_107" model="np.status.map">
+        <field name="sequence">107</field>
+        <field name="code">107</field>
+        <field name="description">Відправлення переміщено з пункту видачі замовлень (PUDO) до основного відділення, яке його обслуговує</field>
+        <field name="np_state">at_branch</field>
+    </record>
+    <record id="np_status_map_111" model="np.status.map">
+        <field name="sequence">111</field>
+        <field name="code">111</field>
+        <field name="description">Невдала спроба доставки через відсутність одержувача на адресі або зв'язку з ним</field>
+        <field name="np_state">at_branch</field>
+    </record>
+    <record id="np_status_map_112" model="np.status.map">
+        <field name="sequence">112</field>
+        <field name="code">112</field>
+        <field name="description">Дата доставки перенесена одержувачем</field>
+        <field name="np_state">at_branch</field>
+    </record>
+    <record id="np_status_map_124" model="np.status.map">
+        <field name="sequence">124</field>
+        <field name="code">124</field>
+        <field name="description">Знищено внаслідок ворожої атаки</field>
+        <field name="np_state">destroyed</field>
+    </record>
+</odoo>

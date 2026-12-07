@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- A section of its own after 'Logistics' (and 'Inventory valuation' of stock_account, which is
+         added inside the same outer group): a new outer group after the group holding 'logistics'. -->
+    <record id="product_category_form_novaposhta" model="ir.ui.view">
+        <field name="name">product.category.form.novaposhta</field>
+        <field name="model">product.category</field>
+        <field name="inherit_id" ref="stock.product_category_form_view_inherit"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='logistics']/.." position="after">
+                <group name="np_category_outer">
+                    <group name="np_category" string="Nova Poshta">
+                        <field name="np_description"/>
+                        <label for="np_cargo_type"/>
+                        <div name="np_cargo_type_block">
+                            <field name="np_cargo_type" options="{'placeholder_field': 'np_cargo_type_placeholder'}"/>
+                            <div class="text-muted small" name="np_cargo_type_hint">
+                                <span>All the products of this category (and of its subcategories) go as this type by default. A product may set its own type.</span>
+                            </div>
+                        </div>
+                        <label for="np_tires_wheels_id" invisible="np_cargo_type_effective != 'TiresWheels'"/>
+                        <div name="np_tires_block" invisible="np_cargo_type_effective != 'TiresWheels'">
+                            <field name="np_tires_wheels_id"
+                                   options="{'no_create': True, 'no_open': True, 'placeholder_field': 'np_tires_placeholder'}"
+                                   context="{'np_cache_only': True}"/>
+                            <div class="text-muted small" name="np_tires_hint">
+                                <span>Shown only for the type 'Tires and wheels'. The kind by default for all the products of the category; a product may set another one.</span>
+                            </div>
+                        </div>
+                        <field name="np_cargo_type_effective" invisible="1"/>
+                        <field name="np_show_hints" invisible="1"/>
+                        <field name="np_cargo_type_placeholder" invisible="1"/>
+                        <field name="np_tires_placeholder" invisible="1"/>
+                    </group>
+                </group>
+                <div class="alert alert-info" role="status" name="np_tires_rule"
+                     invisible="not np_show_hints or np_cargo_type_effective != 'TiresWheels'">
+                    <span>The kind of tires/wheels is taken from the product; when the product has none, from this category, then from its parent.</span>
+                </div>
+            </xpath>
+        </field>
+    </record>
+</odoo>

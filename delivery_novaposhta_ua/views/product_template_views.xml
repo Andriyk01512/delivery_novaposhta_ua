@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Block 'Nova Poshta' of the tab 'Inventory' (frontend step 4): product dimensions in one line,
+         the description, the cargo type and the kind of tires (only for that type, 19.0.1.54.0) on the left, the default box and 'Pack separately' on the right, the zone
+         'Hints' below. The standard 'Volume' of 'Logistics' is not changed. -->
+    <record id="product_template_form_novaposhta" model="ir.ui.view">
+        <field name="name">product.template.form.novaposhta</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="stock.view_template_property_form"/>
+        <field name="arch" type="xml">
+            <page name="inventory" position="inside">
+                <group name="np_product" string="Nova Poshta">
+                    <group name="np_product_left">
+                        <label for="np_item_length_cm" string="Product dimensions"/>
+                        <!-- one compact line: 10,00 × 5,00 × 5,00 cm = 0,000250 m³. o_input_6ch (Odoo) makes the
+                             inputs 6 characters wide (enough for 120,50); it wraps only on a narrow screen. -->
+                        <div class="d-flex align-items-baseline flex-wrap gap-1" name="np_item_dims">
+                            <field name="np_item_length_cm" placeholder="L" class="oe_inline o_input_6ch"/><span>×</span>
+                            <field name="np_item_width_cm" placeholder="W" class="oe_inline o_input_6ch"/><span>×</span>
+                            <field name="np_item_height_cm" placeholder="H" class="oe_inline o_input_6ch"/><span>cm</span>
+                            <span invisible="not np_item_volume_m3">=</span>
+                            <field name="np_item_volume_m3" readonly="1" class="oe_inline text-muted"
+                                   invisible="not np_item_volume_m3"/>
+                            <span class="text-muted" invisible="not np_item_volume_m3">m³</span>
+                        </div>
+                        <field name="np_description" placeholder="Name of the product"/>
+                        <!-- empty type / kind: the dynamic placeholder says what is taken (category, delivery
+                             method) or that the directory is not loaded (web field.js 'placeholder_field') -->
+                        <label for="np_cargo_type"/>
+                        <div name="np_cargo_type_block">
+                            <field name="np_cargo_type" options="{'placeholder_field': 'np_cargo_type_placeholder'}"/>
+                            <div class="text-muted small" name="np_cargo_type_hint">
+                                <span>Empty: taken from the category, then from its parent, then from the delivery method.</span>
+                            </div>
+                        </div>
+                        <label for="np_tires_wheels_id" invisible="np_cargo_type_effective != 'TiresWheels'"/>
+                        <div name="np_tires_block" invisible="np_cargo_type_effective != 'TiresWheels'">
+                            <field name="np_tires_wheels_id"
+                                   options="{'no_create': True, 'no_open': True, 'placeholder_field': 'np_tires_placeholder'}"
+                                   context="{'np_cache_only': True}"/>
+                            <div class="text-muted small" name="np_tires_hint">
+                                <span>Optional when the category has a kind; the kind of the product wins. In the shipping window the kind goes to the table of kinds, the quantity is taken from the order line.</span>
+                            </div>
+                        </div>
+                    </group>
+                    <group name="np_product_right">
+                        <field name="np_default_package_id"
+                               options="{'no_create': True, 'no_open': True}"
+                               context="{'np_box_label': True}"/>
+                        <label for="np_pack_separately"/>
+                        <div name="np_pack_separately_block">
+                            <field name="np_pack_separately"/>
+                            <div class="text-muted small" name="np_pack_separately_hint">
+                                <span>This product is not put in one box with other products.</span>
+                            </div>
+                        </div>
+                    </group>
+                </group>
+                <!-- Hints: only the messages that apply now are shown. -->
+                <div name="np_product_hints">
+                    <field name="weight" invisible="1"/>
+                    <field name="np_show_hints" invisible="1"/>
+                    <field name="product_variant_count" invisible="1"/>
+                    <field name="type" invisible="1"/>
+                    <field name="np_cargo_type_effective" invisible="1"/>
+                    <field name="np_cargo_type_placeholder" invisible="1"/>
+                    <field name="np_tires_placeholder" invisible="1"/>
+                    <div class="alert alert-info" role="status" name="np_cargo_preview" invisible="not np_show_hints or not np_cargo_preview">
+                        <field name="np_cargo_preview" nolabel="1" readonly="1"/>
+                    </div>
+                    <!-- hints off: the line above is hidden, its warning stays -->
+                    <div class="alert alert-warning" role="alert" name="np_tires_kind_warning"
+                         invisible="np_show_hints or not np_tires_kind_warning">
+                        <field name="np_tires_kind_warning" nolabel="1" readonly="1"/>
+                    </div>
+                    <div class="alert alert-info" role="status" name="np_description_preview"
+                         invisible="not np_show_hints or not np_description_preview">
+                        <field name="np_description_preview" nolabel="1" readonly="1"/>
+                    </div>
+                    <!-- a template with several variants has no weight of its own: no warning there -->
+                    <div class="alert alert-warning" role="alert" name="np_weight_zero"
+                         invisible="weight or product_variant_count &gt; 1 or type != 'consu'">
+                        <span>The product weight is 0 (block 'Logistics'). Enter the weight: it is needed for the rate and the waybill.</span>
+                    </div>
+                </div>
+            </page>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Saved Nova Poshta recipients and delivery addresses of a customer. The top row of each list
+         is the default one (the "Add shipping" window uses it). -->
+    <record id="res_partner_view_form_novaposhta" model="ir.ui.view">
+        <field name="name">res.partner.form.novaposhta</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <page name="sales_purchases" position="after">
+                <page name="novaposhta" string="Nova Poshta" groups="sales_team.group_sale_salesman">
+                    <div class="text-muted mb-3">
+                        The top row of each list is the default one. Drag the rows to change the order.
+                        New values are added to the top when a shipping method is saved in a sales order.
+                        Cities and branches are searched via the delivery method chosen in 'Search via'
+                        (its test or production mode); saved rows do not change with it.
+                    </div>
+                    <field name="np_show_hints" invisible="1"/>
+                    <!-- A company: the code of the recipient organization is read from 'Tax ID' (never written) -->
+                    <div role="status" class="alert alert-info" invisible="not np_show_hints or not is_company or not vat"
+                         name="np_company_code_hint">
+                        <span>The EDRPOU/RNOKPP code is taken from the 'Tax ID' field of this card (8 digits: EDRPOU, 10: RNOKPP). The module does not change the card: a code typed in the delivery window is not saved here.</span>
+                    </div>
+                    <div role="alert" class="alert alert-warning" invisible="not is_company or vat"
+                         name="np_company_no_code_hint">
+                        <span>The 'Tax ID' field is empty. In the delivery window the recipient type will be 'Organization', and the EDRPOU/RNOKPP code will have to be typed by hand (it is not saved in the card).</span>
+                    </div>
+                    <separator string="NP contacts" invisible="is_company"/>
+                    <separator string="NP contacts — contact persons of the organization" invisible="not is_company"/>
+                    <!-- a company: every row is its contact person (type 'Organization', the code is the 'Tax ID');
+                         no type / code columns there -->
+                    <field name="np_contact_ids" nolabel="1"
+                           context="{'default_recipient_type': 'Organization' if is_company else 'PrivatePerson'}">
+                        <list editable="bottom">
+                            <field name="sequence" widget="handle"/>
+                            <field name="recipient_type" optional="hide" column_invisible="parent.is_company"/>
+                            <field name="edrpou" optional="hide" column_invisible="parent.is_company"
+                                   required="recipient_type == 'Organization' and not parent.is_company"
+                                   readonly="recipient_type != 'Organization'"/>
+                            <field name="org_name" optional="hide" readonly="1" column_invisible="parent.is_company"/>
+                            <field name="last_name"/>
+                            <field name="first_name"/>
+                            <field name="middle_name"/>
+                            <field name="phone" placeholder="+380XXXXXXXXX"/>
+                            <field name="email"/>
+                            <field name="np_counterparty_ref" optional="hide"/>
+                            <field name="np_contact_ref" optional="hide"/>
+                        </list>
+                    </field>
+                    <separator string="NP addresses"/>
+                    <group invisible="np_carrier_count &lt;= 1">
+                        <field name="np_search_carrier_id" options="{'no_create': True, 'no_open': True}"/>
+                    </group>
+                    <field name="np_carrier_count" invisible="1"/>
+                    <field name="np_address_ids" nolabel="1">
+                        <list editable="bottom">
+                            <field name="sequence" widget="handle"/>
+                            <field name="kind"/>
+                            <field name="city_id"
+                                   options="{'no_create': True, 'no_open': True, 'search_threshold': 2}"
+                                   context="{'np_carrier_id': parent.np_search_carrier_id}"/>
+                            <field name="warehouse_id"
+                                   options="{'no_create': True, 'no_open': True}"
+                                   context="{'np_carrier_id': parent.np_search_carrier_id, 'np_city_id': city_id,
+                                             'np_warehouse_kind': 'postomat' if kind == 'postomat' else 'branch'}"
+                                   domain="[('kind', '=', 'postomat' if kind == 'postomat' else 'branch'),
+                                            ('deny_to_select', '=', False)]"
+                                   readonly="not city_id or kind == 'address'"
+                                   required="kind != 'address'"/>
+                            <field name="warehouse_ref" optional="hide"/>
+                            <field name="street_id"
+                                   options="{'no_create': True, 'no_open': True, 'search_threshold': 2}"
+                                   context="{'np_carrier_id': parent.np_search_carrier_id, 'np_city_id': city_id}"
+                                   readonly="not city_id or kind != 'address'" required="kind == 'address'"/>
+                            <field name="house" readonly="kind != 'address'" required="kind == 'address'"/>
+                            <field name="flat" readonly="kind != 'address'"/>
+                            <field name="note" readonly="kind != 'address'" optional="show"/>
+                            <field name="np_mode" widget="badge"
+                                   decoration-success="np_mode == 'prod'" decoration-info="np_mode == 'test'"/>
+                        </list>
+                    </field>
+                </page>
+            </page>
+        </field>
+    </record>
+
+    <!-- The 'Search More...' dialog of 'From saved' contacts in the delivery window
+         (without a view Odoo shows the ID only). -->
+    <record id="np_partner_contact_view_list" model="ir.ui.view">
+        <field name="name">np.partner.contact.list</field>
+        <field name="model">np.partner.contact</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="sequence" column_invisible="1"/>
+                <field name="recipient_type" optional="show"/>
+                <field name="edrpou" optional="show"/>
+                <field name="org_name" optional="hide"/>
+                <field name="last_name"/>
+                <field name="first_name"/>
+                <field name="middle_name"/>
+                <field name="phone"/>
+                <field name="email" optional="show"/>
+                <field name="partner_id"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="np_partner_contact_view_search" model="ir.ui.view">
+        <field name="name">np.partner.contact.search</field>
+        <field name="model">np.partner.contact</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="display_name" string="Contact"/>
+                <field name="phone"/>
+                <field name="partner_id"/>
+            </search>
+        </field>
+    </record>
+
+    <!-- The 'Search More...' dialog of 'From saved' in the delivery window: the columns of the
+         customer's address book (without a view Odoo shows the ID only). -->
+    <record id="np_partner_address_view_list" model="ir.ui.view">
+        <field name="name">np.partner.address.list</field>
+        <field name="model">np.partner.address</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="sequence" column_invisible="1"/>
+                <field name="city_id"/>
+                <field name="kind"/>
+                <field name="warehouse_id"/>
+                <field name="street_id"/>
+                <field name="house"/>
+                <field name="flat"/>
+                <field name="note"/>
+                <field name="partner_id"/>
+                <field name="np_mode" widget="badge" optional="hide"
+                       decoration-success="np_mode == 'prod'" decoration-info="np_mode == 'test'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="np_partner_address_view_search" model="ir.ui.view">
+        <field name="name">np.partner.address.search</field>
+        <field name="model">np.partner.address</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="display_name" string="Address"/>
+                <field name="city_id"/>
+                <field name="partner_id"/>
+                <filter name="kind_warehouse" string="Branch" domain="[('kind', '=', 'warehouse')]"/>
+                <filter name="kind_postomat" string="Parcel locker" domain="[('kind', '=', 'postomat')]"/>
+                <filter name="kind_address" string="Address" domain="[('kind', '=', 'address')]"/>
+            </search>
+        </field>
+    </record>
+</odoo>

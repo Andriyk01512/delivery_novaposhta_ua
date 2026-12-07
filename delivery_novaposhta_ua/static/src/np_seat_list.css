@@ -1,0 +1,35 @@
+/* Places of the waybill in the shipping window. The table always has a place (row 1 is the one place),
+   so only the rows of the places and the '+ Add place' link are shown: the empty filler rows of the
+   editable list (grey stripes under the table) are hidden. */
+.o_np_seat_list tbody tr:not(.o_data_row):not(:has(.o_field_x2many_list_row_add)) {
+    display: none;
+}
+
+/* 'What is inside': the goods and the weight split on two lines, never cut with an ellipsis. */
+.o_np_seat_list td[name="np_contents_detail"] {
+    white-space: pre-line;
+    overflow: visible;
+    text-overflow: clip;
+}
+
+/* Columns of the table fit the dialog without a horizontal scroll (19.0.1.35.0): fixed narrow columns,
+   'What is inside' takes the rest and wraps. Widths of the columns are set in the view (width="..px"). */
+.o_np_seat_list .o_list_renderer {
+    overflow-x: hidden;
+}
+.o_np_seat_list table.o_list_table {
+    table-layout: fixed;
+    width: 100% !important;
+    min-width: 0 !important;
+}
+.o_np_seat_list th,
+.o_np_seat_list td {
+    padding-left: 4px;
+    padding-right: 4px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+}
+.o_np_seat_list th.o_list_controller {
+    width: 24px !important;
+}

@@ -1,0 +1,585 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Nova Poshta block of the standard "Add shipping method" window.
+         Everything is hidden unless the chosen carrier is Nova Poshta.
+         Layout (development tasks, frontend step 1): From | To, Recipient | Parcel, Places,
+         Payment (+ Hints under it) | Cost (+ What goes to the waybill). Every conditional message of
+         the window is in the zone 'Hints' (name np_hints), except the waybill line at the top and
+         'The rate is out of date' next to the cost. -->
+    <record id="choose_delivery_carrier_view_form_novaposhta" model="ir.ui.view">
+        <field name="name">choose.delivery.carrier.form.novaposhta</field>
+        <field name="model">choose.delivery.carrier</field>
+        <field name="inherit_id" ref="delivery.choose_delivery_carrier_view_form"/>
+        <field name="arch" type="xml">
+            <!-- Nova Poshta has its own weight fields below. -->
+            <label name="carried_weight_label" position="attributes">
+                <attribute name="invisible">delivery_type == 'novaposhta'</attribute>
+            </label>
+            <div name="carried_weight" position="attributes">
+                <attribute name="invisible">delivery_type == 'novaposhta'</attribute>
+            </div>
+            <!-- The price and 'Get rate' of the core: Nova Poshta shows them in its block 'Cost'. -->
+            <xpath expr="//label[@for='display_price']" position="attributes">
+                <attribute name="invisible">delivery_type == 'novaposhta'</attribute>
+            </xpath>
+            <xpath expr="//button[@name='update_price']/.." position="attributes">
+                <attribute name="invisible">delivery_type == 'novaposhta'</attribute>
+            </xpath>
+            <!-- The messages of the core: Nova Poshta shows them in its zone 'Hints'. -->
+            <xpath expr="//field[@name='invoicing_message']/.." position="attributes">
+                <attribute name="invisible">invoicing_message == '' or delivery_type == 'novaposhta'</attribute>
+            </xpath>
+            <xpath expr="(//field[@name='delivery_message'])[1]/.." position="attributes">
+                <attribute name="invisible">context.get('no_rate') or not delivery_message or delivery_type == 'novaposhta'</attribute>
+            </xpath>
+            <xpath expr="(//field[@name='delivery_message'])[2]/.." position="attributes">
+                <attribute name="invisible">not context.get('no_rate') or not delivery_message or delivery_type == 'novaposhta'</attribute>
+            </xpath>
+            <xpath expr="//field[@name='invoicing_message']/.." position="before">
+                <div name="np_block" invisible="delivery_type != 'novaposhta'">
+                    <field name="np_prod_environment" invisible="1"/>
+                    <field name="np_waybill_status" invisible="1"/>
+                    <field name="np_view_only" invisible="1"/>
+                    <field name="np_show_hints" invisible="1"/>
+                    <div role="alert" class="alert alert-danger" invisible="not np_update_error">
+                        <field name="np_update_error" nolabel="1"/>
+                    </div>
+                    <div role="status" class="alert alert-success" invisible="np_waybill_status != 'update'">
+                        <field name="np_waybill_status_text" nolabel="1"/>
+                    </div>
+                    <div role="alert" class="alert alert-warning" invisible="np_waybill_status != 'invalid'">
+                        <field name="np_waybill_status_text" nolabel="1"/>
+                    </div>
+                    <div role="status" class="alert alert-secondary" invisible="np_waybill_status != 'same'">
+                        <field name="np_waybill_status_text" nolabel="1"/>
+                    </div>
+                    <!-- Mode 'View only' (mockup 37): the reason in gray with a lock -->
+                    <div role="status" class="alert alert-secondary d-flex gap-2" name="np_view_only_reason"
+                         invisible="np_waybill_status != 'locked'">
+                        <i class="fa fa-lock mt-1" title="View only"/>
+                        <field name="np_waybill_status_text" nolabel="1"/>
+                    </div>
+                    <!-- Row 1: From | To -->
+                    <group name="np_route">
+                        <!-- The contact person and the phone of the sender always come from the delivery
+                             method. The point of a created waybill is changed as for 'Add' while the waybill
+                             can be changed (19.0.1.53.0); 'View only' makes it read only (_get_view). -->
+                        <group string="From" name="np_origin">
+                            <field name="np_has_sender_points" invisible="1"/>
+                            <field name="np_sender_saved_ids" invisible="1"/>
+                            <label for="np_sender_saved_id" string="From saved points"
+                                   invisible="not np_has_sender_points"/>
+                            <div class="o_row" invisible="not np_has_sender_points">
+                                <field name="np_sender_saved_id" nolabel="1"
+                                       options="{'no_create': True, 'no_open': True}"
+                                       context="{'np_with_city': True}"
+                                       domain="[('id', 'in', np_sender_saved_ids)]"/>
+                            </div>
+                            <label for="np_sender_kind" string="Send type"/>
+                            <div class="o_row">
+                                <field name="np_sender_kind" widget="radio" options="{'horizontal': true}"
+                                       required="delivery_type == 'novaposhta'" force_save="1"/>
+                            </div>
+                            <label for="np_sender_city_id" string="City"/>
+                            <div class="o_row">
+                                <field name="np_sender_city_id"
+                                       options="{'no_create': True, 'no_open': True, 'search_threshold': 2}"
+                                       context="{'np_carrier_id': carrier_id}"
+                                       force_save="1"/>
+                            </div>
+                            <!-- The label follows the send type: 'Branch' or 'Parcel locker'. -->
+                            <label for="np_sender_warehouse_id" string="Branch"
+                                   invisible="np_sender_kind == 'postomat'"/>
+                            <label for="np_sender_warehouse_id" string="Parcel locker"
+                                   invisible="np_sender_kind != 'postomat'"/>
+                            <div class="o_row">
+                                <field name="np_sender_warehouse_id" nolabel="1"
+                                       options="{'no_create': True, 'no_open': True}"
+                                       context="{'np_carrier_id': carrier_id, 'np_city_id': np_sender_city_id,
+                                                 'np_warehouse_kind': np_sender_kind, 'np_warehouse_sending': True}"
+                                       domain="[('kind', '=', np_sender_kind), ('city_id', '=', np_sender_city_id),
+                                                ('deny_to_select', '=', False), ('only_receiving', '=', False)]"
+                                       readonly="not np_sender_city_id" force_save="1"/>
+                            </div>
+                        </group>
+                        <group string="To" name="np_destination">
+                            <field name="np_shipping_partner_id" invisible="1"/>
+                            <field name="np_has_saved_addresses" invisible="1"/>
+                            <field name="np_has_saved_contacts" invisible="1"/>
+                            <label for="np_saved_address_id" string="From saved" invisible="not np_has_saved_addresses"/>
+                            <div class="o_row" invisible="not np_has_saved_addresses">
+                                <field name="np_saved_address_id" nolabel="1"
+                                       options="{'no_create': True, 'no_open': True}"/>
+                            </div>
+                            <label for="np_delivery_kind" string="Delivery type"/>
+                            <div class="o_row">
+                                <field name="np_delivery_kind" widget="radio"
+                                       options="{'horizontal': true}"
+                                       required="delivery_type == 'novaposhta'"/>
+                            </div>
+                            <label for="np_city_id" string="City"/>
+                            <div class="o_row">
+                                <field name="np_city_id"
+                                       options="{'no_create': True, 'no_open': True, 'search_threshold': 2}"
+                                       context="{'np_carrier_id': carrier_id}"
+                                       required="delivery_type == 'novaposhta'"/>
+                            </div>
+                            <!-- The label follows the delivery type: 'Branch' or 'Parcel locker'. -->
+                            <label for="np_warehouse_id" string="Branch"
+                                   invisible="np_delivery_kind in ('postomat', 'address')"/>
+                            <label for="np_warehouse_id" string="Parcel locker"
+                                   invisible="np_delivery_kind != 'postomat'"/>
+                            <div class="o_row" invisible="np_delivery_kind == 'address'">
+                            <field name="np_warehouse_id"
+                                   options="{'no_create': True, 'no_open': True}"
+                                   context="{'np_carrier_id': carrier_id, 'np_city_id': np_city_id,
+                                             'np_warehouse_kind': 'postomat' if np_delivery_kind == 'postomat' else 'branch'}"
+                                   domain="[('kind', '=', 'postomat' if np_delivery_kind == 'postomat' else 'branch'),
+                                            ('deny_to_select', '=', False)]"
+                                   invisible="np_delivery_kind == 'address'"
+                                   readonly="not np_city_id"
+                                   required="delivery_type == 'novaposhta' and np_delivery_kind != 'address'"/>
+                            </div>
+                            <label for="np_street_id" invisible="np_delivery_kind != 'address'"/>
+                            <div class="o_row" invisible="np_delivery_kind != 'address'">
+                                <field name="np_street_id"
+                                       options="{'no_create': True, 'no_open': True, 'search_threshold': 2}"
+                                       context="{'np_carrier_id': carrier_id, 'np_city_id': np_city_id}"
+                                       readonly="not np_city_id"
+                                       placeholder="Start typing the street name"
+                                       required="delivery_type == 'novaposhta' and np_delivery_kind == 'address'"/>
+                            </div>
+                            <div colspan="2" class="text-muted" name="np_street_test_hint"
+                                 invisible="np_delivery_kind != 'address' or np_prod_environment">
+                                The test emulator has no streets: the search finds nothing, so a waybill to an
+                                address cannot be created in the test mode.
+                            </div>
+                            <field name="np_house" invisible="np_delivery_kind != 'address'"
+                                   required="delivery_type == 'novaposhta' and np_delivery_kind == 'address'"/>
+                            <field name="np_flat" invisible="np_delivery_kind != 'address'"/>
+                            <field name="np_address_note" invisible="np_delivery_kind != 'address'"
+                                   placeholder="Floor, intercom"/>
+                        </group>
+                    </group>
+                    <!-- Row 2: Recipient | Parcel -->
+                    <group name="np_people">
+                        <group string="Recipient" name="np_recipient">
+                            <label for="np_saved_contact_id" string="From saved" invisible="not np_has_saved_contacts"/>
+                            <div class="o_row" invisible="not np_has_saved_contacts">
+                                <field name="np_saved_contact_id" nolabel="1"
+                                       options="{'no_create': True, 'no_open': True}"/>
+                            </div>
+                            <!-- a private person or an organization (the code; its name and ownership form come
+                                 from Nova Poshta when the waybill is created); the name below is then its contact person -->
+                            <label for="np_recipient_type" string="Recipient type"/>
+                            <div class="o_row">
+                                <field name="np_recipient_type" widget="radio" options="{'horizontal': true}"
+                                       required="delivery_type == 'novaposhta'"/>
+                            </div>
+                            <label for="np_recipient_edrpou" string="EDRPOU/RNOKPP code"
+                                   invisible="np_recipient_type != 'Organization'"/>
+                            <div invisible="np_recipient_type != 'Organization'" name="np_recipient_code">
+                                <field name="np_recipient_edrpou" placeholder="12345678"
+                                       required="delivery_type == 'novaposhta' and np_recipient_type == 'Organization'"/>
+                                <div class="text-danger small" invisible="not np_recipient_code_error">
+                                    <field name="np_recipient_code_error" nolabel="1"/>
+                                </div>
+                                <div class="text-muted small">Nova Poshta is asked about the organization when the waybill is created.</div>
+                            </div>
+                            <label for="np_recipient_org_name" string="Company name"
+                                   invisible="np_recipient_type != 'Organization'"/>
+                            <div invisible="np_recipient_type != 'Organization'" name="np_recipient_org_name">
+                                <field name="np_recipient_org_name" readonly="1" invisible="not np_recipient_org_name"/>
+                                <span class="d-block bg-light text-muted rounded px-2"
+                                      invisible="np_recipient_org_name">Nova Poshta fills it in by the code</span>
+                            </div>
+                            <label for="np_recipient_ownership" string="Ownership form"
+                                   invisible="np_recipient_type != 'Organization'"/>
+                            <div invisible="np_recipient_type != 'Organization'" name="np_recipient_ownership">
+                                <field name="np_recipient_ownership" readonly="1" invisible="not np_recipient_ownership"/>
+                                <span class="d-block bg-light text-muted rounded px-2"
+                                      invisible="np_recipient_ownership">Nova Poshta fills it in by the code</span>
+                            </div>
+                            <div colspan="2" class="mt-2" invisible="np_recipient_type != 'Organization'"
+                                 name="np_contact_person_title">
+                                <div class="fw-bold">Contact person</div>
+                                <div class="text-muted small">Who receives the parcel on behalf of the organization.</div>
+                            </div>
+                            <label for="np_recipient_last_name" string="Last name"/>
+                            <div class="o_row">
+                                <field name="np_recipient_last_name" required="delivery_type == 'novaposhta'"/>
+                            </div>
+                            <field name="np_recipient_first_name" string="First name"
+                                   required="delivery_type == 'novaposhta'"/>
+                            <field name="np_recipient_middle_name" string="Middle name"/>
+                            <label for="np_recipient_phone" string="Phone"/>
+                            <div class="o_row">
+                                <field name="np_recipient_phone" placeholder="+380XXXXXXXXX"
+                                       widget="phone" required="delivery_type == 'novaposhta'"/>
+                            </div>
+                        </group>
+                        <group string="Shipment" name="np_parcel">
+                            <label for="np_cargo_type" string="Cargo type"/>
+                            <div class="o_row">
+                                <field name="np_cargo_type" widget="radio"
+                                       options="{'horizontal': true}" required="delivery_type == 'novaposhta'"/>
+                            </div>
+                            <label for="np_documents_weight" invisible="np_cargo_type != 'Documents'"/>
+                            <div class="o_row" invisible="np_cargo_type != 'Documents'">
+                                <field name="np_documents_weight" widget="radio" options="{'horizontal': true}"/>
+                            </div>
+                            <label for="np_declared_value"/>
+                            <div class="o_row">
+                                <field name="np_declared_value" widget="monetary"
+                                       options="{'currency_field': 'currency_id'}"/>
+                            </div>
+                            <field name="np_seat_mode" invisible="1"/>
+                            <field name="np_seats_locked" invisible="1"/>
+                            <field name="np_has_waybill" invisible="1"/>
+                            <field name="np_pack_seats_auto" invisible="1"/>
+                            <field name="np_pack_resettable" invisible="1"/>
+                            <field name="np_from_postomat" invisible="1"/>
+                            <field name="np_prod_environment" invisible="1"/>
+                            <field name="np_no_own_boxes" invisible="1"/>
+                            <field name="np_pack_status" invisible="1"/>
+                            <field name="np_pack_package_id" invisible="1"/>
+                            <field name="np_pack_show" invisible="1"/>
+                            <field name="np_volume" invisible="1" force_save="1"/>
+                            <!-- The one place of every cargo type lives in these fields: 'Parcels and cargo' and
+                                 'Pallets' show it as row 1 of the table 'Places' below, documents and tires only
+                                 their own fields. They are still needed in the view (their values go to the server
+                                 with every change), and they are hidden with the class d-none, not with
+                                 'invisible': the test Form of Odoo refuses to write a field that is invisible
+                                 everywhere in the view, and the tests write these fields
+                                 (development notes, "Одне місце в таблиці"). The browser never shows them. -->
+                            <div colspan="2" class="d-none" name="np_single_place_fields">
+                                <field name="np_packaging_kind"/>
+                                <field name="np_package_type_id"
+                                       domain="[('package_carrier_type', 'in', ['novaposhta'] if np_packaging_kind == 'np' else ['none', False]), ('np_prod_environment', 'in', [np_prod_environment] if np_packaging_kind == 'np' else [True, False])]"/>
+                                <field name="np_length_cm" readonly="np_packaging_kind == 'np'"/>
+                                <field name="np_width_cm" readonly="np_packaging_kind == 'np'"/>
+                                <field name="np_height_cm" readonly="np_packaging_kind == 'np'"/>
+                                <field name="np_goods_weight"/>
+                                <field name="np_box_weight"/>
+                                <field name="np_total_weight"/>
+                            </div>
+                            <!-- label on the left like the other rows; the button and the counter under the field -->
+                            <label for="np_doc_description"/>
+                            <div name="np_doc_description_block">
+                                <field name="np_doc_description" widget="text" rows="2" class="w-100"
+                                       options="{'line_breaks': False}"/>
+                                <div class="d-flex align-items-center gap-2" name="np_doc_description_row">
+                                    <button name="action_np_refresh_description" type="object"
+                                            string="Update automatically" class="btn btn-link p-0 text-nowrap"
+                                            invisible="np_seats_locked or (np_cargo_type in ('Documents', 'Pallet', 'TiresWheels') and not np_doc_description_manual)"
+                                            help="Build the description from the goods of the places again; a text typed by hand is lost."/>
+                                    <span class="text-muted small text-nowrap"
+                                          invisible="np_seats_locked or np_cargo_type not in ('Documents', 'Pallet', 'TiresWheels') or np_doc_description_manual">Substituted by the cargo type</span>
+                                    <field name="np_doc_description_counter" nolabel="1" class="ms-auto text-muted small text-nowrap"/>
+                                </div>
+                                <field name="np_doc_description_manual" invisible="1" force_save="1"/>
+                                <field name="np_doc_description_auto" invisible="1" force_save="1"/>
+                            </div>
+                            <field name="np_doc_send_date"/>
+                            <!-- Return of documents (19.0.1.56.0, mockups 48/49): description and payer when on -->
+                            <field name="np_return_docs"/>
+                            <label for="np_return_docs_description" string="Description" invisible="not np_return_docs"/>
+                            <div name="np_return_docs_description_block" invisible="not np_return_docs">
+                                <field name="np_return_docs_description" class="w-100"/>
+                                <div class="d-flex" name="np_return_docs_counter_row">
+                                    <field name="np_return_docs_counter" nolabel="1" class="ms-auto text-muted small text-nowrap"/>
+                                </div>
+                            </div>
+                            <field name="np_return_docs_payer" widget="radio" options="{'horizontal': true}"
+                                   invisible="not np_return_docs"/>
+                        </group>
+                    </group>
+                    <!-- Documents sent from a parcel locker: NP needs the size of the one place
+                         (Nova Poshta API docs); empty until it is typed. -->
+                    <div name="np_doc_size" invisible="np_cargo_type != 'Documents' or not np_from_postomat">
+                        <div class="fw-bold">Place size</div>
+                        <!-- one compact line, as the dimensions of the product card (o_input_6ch of Odoo) -->
+                        <div class="d-flex flex-wrap gap-2 align-items-baseline" name="np_doc_size_row">
+                            <label for="np_length_cm" string="Length, cm"/>
+                            <field name="np_length_cm" widget="np_float_blank" class="oe_inline o_input_6ch me-2"/>
+                            <label for="np_width_cm" string="Width, cm"/>
+                            <field name="np_width_cm" widget="np_float_blank" class="oe_inline o_input_6ch me-2"/>
+                            <label for="np_height_cm" string="Height, cm"/>
+                            <field name="np_height_cm" widget="np_float_blank" class="oe_inline o_input_6ch"/>
+                        </div>
+                        <div class="text-muted small mb-2">One place. Nova Poshta needs the size of documents sent from a parcel locker.</div>
+                    </div>
+                    <!-- Tires and wheels: kinds of the directory and quantities, several kinds in one waybill
+                         (CargoDetails). Not 'required' in the list: an empty row gets a yellow hint and 'Add'
+                         explains what is missing (_np_missing_fields). -->
+                    <div name="np_tires" invisible="np_cargo_type != 'TiresWheels'">
+                        <div class="fw-bold">Tires and wheels</div>
+                        <field name="np_cargo_detail_ids" nolabel="1">
+                            <list editable="bottom">
+                                <control>
+                                    <create name="add_np_cargo_detail" string="+ Add kind"/>
+                                    <delete/>
+                                </control>
+                                <field name="sequence" column_invisible="1"/>
+                                <field name="np_tires_wheels_id" options="{'no_create': True, 'no_open': True}"
+                                       context="{'np_carrier_id': parent.carrier_id}"/>
+                                <field name="np_amount" width="120px"/>
+                            </list>
+                        </field>
+                    </div>
+                    <!-- Places of the waybill ('Parcel'), for any number of places. One place: row 1 mirrors
+                         the fields of the window; it cannot be removed (no delete icon while there is one
+                         row). An editable waybill of the order: the places are edited as without a waybill
+                         ('Update' sends them); not packed on opening, only by 'Recalculate automatically'. A waybill that cannot be changed: one place
+                         is edited for the order only, no place is added; several places are read only. -->
+                    <div name="np_seats" invisible="np_cargo_type not in ('Parcel', 'Pallet')">
+                        <div class="fw-bold">Places</div>
+                        <field name="np_seat_ids" nolabel="1" class="o_np_seat_list"
+                               readonly="np_seats_locked and np_seat_mode"
+                               context="{'default_np_is_manual': True}">
+                            <list editable="bottom">
+                                <control>
+                                    <create name="add_np_seat" string="+ Add place" invisible="parent.np_seats_locked"/>
+                                    <delete invisible="not parent.np_seat_mode"/>
+                                </control>
+                                <field name="sequence" column_invisible="1"/>
+                                <field name="np_is_manual" column_invisible="1"/>
+                                <field name="np_contents" column_invisible="1"/>
+                                <field name="np_goods_weight" column_invisible="1"/>
+                                <field name="np_box_weight" column_invisible="1"/>
+                                <field name="np_number" string="No." width="36px"/>
+                                <!-- pallets: the weight right after No. (No. / Weight / L / W / H / Volume) -->
+                                <field name="np_weight" string="Weight, kg" width="62px"
+                                       column_invisible="parent.np_cargo_type != 'Pallet'"/>
+                                <field name="np_packaging_kind" required="1" width="90px"
+                                       column_invisible="parent.np_cargo_type == 'Pallet'"/>
+                                <field name="np_package_type_id" options="{'no_create': True, 'no_open': True}" width="150px"
+                                       column_invisible="parent.np_cargo_type == 'Pallet'"
+                                       domain="[('package_carrier_type', 'in', ['novaposhta'] if np_packaging_kind == 'np' else ['none', False]), ('np_prod_environment', 'in', [parent.np_prod_environment] if np_packaging_kind == 'np' else [True, False])]"/>
+                                <field name="np_length_cm" string="L, cm" width="46px" readonly="np_packaging_kind == 'np'" force_save="1"
+                                       widget="np_float_blank"/>
+                                <field name="np_width_cm" string="W, cm" width="46px" readonly="np_packaging_kind == 'np'" force_save="1"
+                                       widget="np_float_blank"/>
+                                <field name="np_height_cm" string="H, cm" width="46px" readonly="np_packaging_kind == 'np'" force_save="1"
+                                       widget="np_float_blank"/>
+                                <field name="np_weight" string="Weight, kg" width="62px"
+                                       column_invisible="parent.np_cargo_type == 'Pallet'"/>
+                                <field name="np_volume" string="Volume, m³" width="70px"
+                                       column_invisible="parent.np_cargo_type != 'Pallet'"/>
+                                <field name="np_contents_detail" string="What is inside"
+                                       column_invisible="parent.np_cargo_type == 'Pallet'"/>
+                            </list>
+                        </field>
+                        <div class="d-flex flex-wrap gap-3 align-items-center mb-2">
+                            <field name="np_seats_total" nolabel="1"/>
+                            <button name="action_np_repack" type="object" string="Recalculate automatically"
+                                    class="btn btn-link p-0" invisible="np_seats_locked or np_cargo_type != 'Parcel'"
+                                    help="The places of the automatic packing again; changes made in the table are lost."/>
+                        </div>
+                    </div>
+                    <!-- Row 4: Payment + Hints | Cost + What goes to the waybill -->
+                    <div class="row" name="np_money">
+                        <div class="col-12 col-lg-6">
+                            <group string="Payment" name="np_payment">
+                                <field name="np_payer_type" required="delivery_type == 'novaposhta'"/>
+                                <field name="np_doc_payment_method" required="delivery_type == 'novaposhta'"/>
+                                <field name="np_cod"/>
+                                <field name="np_cod_amount" invisible="not np_cod"/>
+                                <field name="np_cod_amount_auto" invisible="1"/>
+                                <field name="np_backward_payer_type" invisible="not np_cod"
+                                       required="delivery_type == 'novaposhta'"/>
+                            </group>
+                            <!-- Hints: only the messages that apply now are shown. -->
+                            <div name="np_hints">
+                                <div role="alert" class="alert alert-warning" invisible="not np_sender_note" name="np_sender_note">
+                                    <field name="np_sender_note" nolabel="1"/>
+                                </div>
+                                <div role="alert" class="alert alert-warning" invisible="not np_cod_hint" name="np_cod_hint">
+                                    <field name="np_cod_hint" nolabel="1"/>
+                                </div>
+                                <div role="alert" class="alert alert-warning" invisible="not np_cod_waybill_note"
+                                     name="np_cod_waybill_note">
+                                    <field name="np_cod_waybill_note" nolabel="1"/>
+                                </div>
+                                <div role="alert" class="alert alert-danger" invisible="not np_declared_cod_warning"
+                                     name="np_declared_cod_warning">
+                                    <field name="np_declared_cod_warning" nolabel="1"/>
+                                </div>
+                                <div role="alert" class="alert alert-warning" invisible="not np_invoiced_warning">
+                                    <field name="np_invoiced_warning" nolabel="1"/>
+                                </div>
+                                <div role="status" class="alert alert-info" invisible="not np_show_hints or not np_recipient_type_hint"
+                                     name="np_recipient_type_hint">
+                                    <field name="np_recipient_type_hint" nolabel="1"/>
+                                </div>
+                                <div role="alert" class="alert alert-warning" invisible="not np_recipient_code_missing"
+                                     name="np_recipient_code_missing">
+                                    <field name="np_recipient_code_missing" nolabel="1"/>
+                                </div>
+                                <div role="status" class="alert alert-info" invisible="not np_show_hints or not np_noncash_recipient_note"
+                                     name="np_noncash_recipient_note">
+                                    <field name="np_noncash_recipient_note" nolabel="1"/>
+                                </div>
+                                <div role="alert" class="alert alert-warning" invisible="not np_recipient_pays_note" name="np_recipient_pays_note">
+                                    <field name="np_recipient_pays_note" nolabel="1"/>
+                                </div>
+                                <!-- the cargo type by the goods of the order (19.0.1.55.0, mockup 44) -->
+                                <div role="status" class="alert alert-info" name="np_cargo_auto_note"
+                                     invisible="not np_show_hints or not np_cargo_auto_note">
+                                    <field name="np_cargo_auto_note" nolabel="1"/>
+                                </div>
+                                <div role="alert" class="alert alert-warning" name="np_cargo_auto_warning"
+                                     invisible="not np_cargo_auto_warning">
+                                    <field name="np_cargo_auto_warning" nolabel="1"/>
+                                </div>
+                                <div role="status" class="alert alert-success" name="np_pack_ok"
+                                     invisible="not np_pack_show or np_pack_status not in ('ok', 'ok_multi')">
+                                    <field name="np_pack_message" nolabel="1" readonly="1" force_save="1"/>
+                                </div>
+                                <div role="alert" class="alert alert-danger" name="np_pack_no_dims"
+                                     invisible="not np_pack_show or np_pack_status != 'no_dims'">
+                                    <field name="np_pack_message" nolabel="1" readonly="1" force_save="1"/>
+                                </div>
+                                <div role="alert" class="alert alert-warning" name="np_pack_warning"
+                                     invisible="not np_pack_show or np_pack_status not in ('multi_seat_postomat', 'no_fit', 'no_boxes')">
+                                    <field name="np_pack_message" nolabel="1" readonly="1" force_save="1"/>
+                                </div>
+                                <div role="alert" class="alert alert-warning" name="np_seats_locked_hint"
+                                     invisible="not np_seats_locked or np_cargo_type != 'Parcel'">
+                                    <span>The waybill of the order cannot be changed from Odoo now (the reason is in the waybill line above): the number of places is not changed here. One place is changed in the order only; a waybill of several places is changed in the Nova Poshta account.</span>
+                                </div>
+                                <div role="status" class="alert alert-info" name="np_documents_hint"
+                                     invisible="not np_show_hints or np_cargo_type != 'Documents'">
+                                    <span>Documents: one place, weight 0.1 / 0.5 / 1 kg.</span>
+                                </div>
+                                <div role="alert" class="alert alert-danger" name="np_doc_size_missing"
+                                     invisible="np_cargo_type != 'Documents' or not np_from_postomat or (np_length_cm and np_width_cm and np_height_cm)">
+                                    <span>Sending from a parcel locker needs the dimensions of the place, for documents too: enter the length, width and height.</span>
+                                </div>
+                                <div role="alert" class="alert alert-warning" invisible="not np_seat_warning">
+                                    <field name="np_seat_warning" nolabel="1"/>
+                                </div>
+                                <div role="status" class="alert alert-info"
+                                     invisible="not np_show_hints or np_cargo_type != 'Parcel' or np_packaging_kind == 'np' or not np_no_own_boxes">
+                                    <span>You have no own boxes yet. Enter the dimensions here or add boxes in Inventory → Configuration → Delivery → Package types (leave the delivery method empty).</span>
+                                </div>
+                                <div role="status" class="alert alert-info" invisible="not np_show_hints or not np_volumetric_hint">
+                                    <field name="np_volumetric_hint" nolabel="1"/>
+                                </div>
+                                <div role="alert" class="alert alert-warning" invisible="not np_cargo_warning">
+                                    <field name="np_cargo_warning" nolabel="1"/>
+                                </div>
+                                <div role="alert" class="alert alert-warning" invisible="not np_fit_warning or np_pack_show" name="np_fit_warning">
+                                    <field name="np_fit_warning" nolabel="1"/>
+                                </div>
+                                <div role="alert" class="alert alert-warning" invisible="not np_weight_warning">
+                                    <field name="np_weight_warning" nolabel="1"/>
+                                </div>
+                                <div role="alert" class="alert alert-danger" name="np_return_docs_missing"
+                                     invisible="not np_return_docs_missing">
+                                    <span>Enter the description of the documents for the return delivery</span>
+                                </div>
+                                <div role="status" class="alert alert-info" name="np_return_docs_hint"
+                                     invisible="not np_show_hints or not np_return_docs">
+                                    <span>Return delivery of documents: Nova Poshta returns the documents to the sender. Collecting them is not required to hand the parcel to the recipient.</span>
+                                </div>
+                                <div role="status" class="alert alert-info" name="np_return_docs_note"
+                                     invisible="not np_show_hints or not np_return_docs_note">
+                                    <field name="np_return_docs_note" nolabel="1"/>
+                                </div>
+                                <!-- the messages of the core (hidden in their own place for Nova Poshta) -->
+                                <div role="alert" class="alert alert-warning" invisible="invoicing_message == ''">
+                                    <field name="invoicing_message" nolabel="1"/>
+                                </div>
+                                <div role="alert" class="alert alert-info" invisible="not np_show_hints or context.get('no_rate') or not delivery_message">
+                                    <field name="delivery_message" nolabel="1"/>
+                                </div>
+                                <!-- hints off: the blue message above is hidden, its currency warning stays -->
+                                <div role="alert" class="alert alert-warning" name="np_currency_warning"
+                                     invisible="np_show_hints or context.get('no_rate') or not delivery_message or not np_currency_warning">
+                                    <field name="np_currency_warning" nolabel="1"/>
+                                </div>
+                                <div role="alert" class="alert alert-danger" invisible="not context.get('no_rate') or not delivery_message">
+                                    <field name="delivery_message" nolabel="1"/>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-lg-6">
+                            <group string="Cost" name="np_cost">
+                                <field name="np_cost_recipient_uah" invisible="1"/>
+                                <field name="np_rate_stale" invisible="1"/>
+                                <field name="np_cost_delivery" invisible="not np_cost_delivery"/>
+                                <field name="np_cost_pack" invisible="not np_cost_pack"/>
+                                <field name="np_cost_cod" invisible="not np_cod or not np_cost_cod" force_save="1"/>
+                                <field name="np_cost_markup" invisible="not np_cost_markup"/>
+                                <label for="display_price" string="Cost" class="fw-bold"/>
+                                <div class="o_row" name="np_rate_row">
+                                    <field name="display_price" nolabel="1" class="fw-bold"
+                                           widget="monetary" options="{'currency_field': 'currency_id'}"/>
+                                    <button name="update_price" type="object" class="btn btn-primary btn-sm">
+                                        <i class="oi oi-arrow-right me-1"/>Get rate
+                                    </button>
+                                </div>
+                            </group>
+                            <div role="alert" class="alert alert-warning" name="np_rate_stale"
+                                 invisible="not np_rate_stale">
+                                <span>The rate is out of date: it was not recalculated after the last change (see the message of Nova Poshta, or a city or a weight is missing). Press 'Get rate'.</span>
+                            </div>
+                            <group name="np_seat" string="What goes to the waybill" invisible="not np_seat_count">
+                                <label for="np_seat_weight"/>
+                                <!-- tires: the weight of the directory x quantity, "—" until the kind and the quantity are set -->
+                                <div class="d-flex align-items-baseline gap-1" name="np_seat_weight_row">
+                                    <field name="np_seat_weight" class="oe_inline"
+                                           invisible="np_cargo_type == 'TiresWheels' and not np_cargo_details_text"/>
+                                    <span invisible="np_cargo_type != 'TiresWheels' or np_cargo_details_text">—</span>
+                                    <span invisible="np_cargo_type != 'TiresWheels' or not np_cargo_details_text">(by the Nova Poshta directory)</span>
+                                </div>
+                                <field name="np_seat_dims" invisible="not np_seat_dims or np_seat_list_text"/>
+                                <field name="np_seat_count" invisible="np_cargo_type == 'TiresWheels'"/>
+                                <field name="np_seat_list_text" invisible="not np_seat_list_text"/>
+                                <field name="np_cargo_details_text" invisible="not np_cargo_details_text"/>
+                                <field name="np_return_docs_text" invisible="not np_return_docs_text"/>
+                            </group>
+                        </div>
+                    </div>
+                    <div role="status" class="alert alert-info" name="np_book_hint"
+                         invisible="not np_show_hints or not np_has_saved_addresses and not np_has_saved_contacts">
+                        The fields can be changed by hand. If this address or this contact is not in the
+                        customer's list yet, it is added on top when you confirm the window (for a waybill
+                        that already exists: when Nova Poshta accepts the changes). The same ones are not
+                        added again.
+                    </div>
+                    <div role="status" class="alert alert-info" name="np_book_empty_hint"
+                         invisible="not np_show_hints or np_has_saved_addresses or np_has_saved_contacts">
+                        The customer has no saved addresses and contacts yet. Fill in the fields: after the
+                        window is confirmed they are saved on the customer's 'Nova Poshta' tab and filled in
+                        for the next orders.
+                    </div>
+                    <div class="text-muted"
+                         invisible="np_waybill_status not in ('update', 'same', 'invalid') or not context.get('carrier_recompute')">
+                        'Update' sends the changes to Nova Poshta first. The order and its delivery line
+                        change only after Nova Poshta accepted them; 'Get rate' sends nothing.
+                    </div>
+                    <div class="text-muted"
+                         invisible="context.get('carrier_recompute')">
+                        'Add' saves these values in the order; the waybill is created from them.
+                        The send date is empty by default: the day the waybill is created.
+                        The latest date is 6 days from today.
+                    </div>
+                    <div class="text-muted"
+                         invisible="np_waybill_status in ('update', 'same', 'invalid', 'locked') or not context.get('carrier_recompute')">
+                        'Update' saves these values in the order.
+                    </div>
+                </div>
+            </xpath>
+            <!-- Mode 'View only': only 'Close' (the other buttons are hidden by _get_view) -->
+            <xpath expr="//footer/button[@special='cancel']" position="attributes">
+                <attribute name="invisible">np_view_only</attribute>
+            </xpath>
+            <xpath expr="//footer/button[@special='cancel']" position="after">
+                <button string="Close" special="cancel" data-hotkey="x" class="btn-secondary"
+                        invisible="not np_view_only"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>
