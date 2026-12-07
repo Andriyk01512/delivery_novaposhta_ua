@@ -14,9 +14,10 @@ Nova Poshta delivery method for Odoo 19 Community. Not affiliated with Nova Posh
 * partial shipments: cash on delivery and the return of documents go with the first waybill
 * Ukrainian translation
     """,
-    "version": "19.0.1.60.0",
+    "version": "19.0.1.61.0",
     "category": "Inventory/Delivery",
     "author": "Andrii Servetnyk",
+    "website": "https://github.com/Andriyk01512/delivery_novaposhta_ua",
     "license": "LGPL-3",
     "depends": ["stock_delivery"],
     "data": [

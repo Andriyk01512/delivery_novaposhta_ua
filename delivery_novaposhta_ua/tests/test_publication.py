@@ -74,6 +74,7 @@ class TestPublicationFiles(NpClientCase):
         self.assertEqual(manifest["license"], "LGPL-3")
         self.assertEqual(manifest["author"], "Andrii Servetnyk")
         self.assertIn("Not affiliated with Nova Poshta", manifest["description"])
+        self.assertEqual(manifest["website"], "https://github.com/Andriyk01512/delivery_novaposhta_ua")
 
     def test_license_files_in_the_module(self):
         license_text = (MODULE_DIR / "LICENSE").read_text()
